@@ -1,0 +1,56 @@
+const fs = require('fs');
+const path = require('path');
+const express = require('express');
+const helmet = require('helmet');
+const cookieParser = require('cookie-parser');
+const { notFoundHandler, errorHandler } = require('./middleware/errors');
+
+/**
+ * Builds the Express application with security middleware, API routes, and error handling.
+ *
+ * @param {object} config Validated runtime configuration
+ * @returns {import('express').Express}
+ */
+function createApp(config) {
+  const app = express();
+
+  app.locals.config = config;
+  app.set('trust proxy', config.trustProxy);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: config.isProd ? undefined : false,
+    })
+  );
+  app.use(cookieParser());
+  app.use(express.json({ limit: '100kb' }));
+
+  app.get('/health', (_req, res) => {
+    res.json({
+      ok: true,
+      service: 'incubai-api',
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // API routes will be mounted here as modules are added.
+
+  // Serve built React frontend in production when client/dist exists
+  const clientDist = path.resolve(process.cwd(), 'client', 'dist');
+  if (fs.existsSync(clientDist)) {
+    app.use(express.static(clientDist));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path === '/health') {
+        return next();
+      }
+      return res.sendFile(path.join(clientDist, 'index.html'));
+    });
+  }
+
+  app.use('/api', notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}
+
+module.exports = { createApp };
