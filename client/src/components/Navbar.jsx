@@ -1,0 +1,209 @@
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { api } from '../services/api';
+import Modal from './Modal';
+
+export default function Navbar() {
+  const { user, offline, logout, selectedCohortId, setSelectedCohortId, refreshMe } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const [cohorts, setCohorts] = useState([]);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!user) return;
+    api
+      .get('/api/cohorts')
+      .then((res) => {
+        const list = res.cohorts || [];
+        setCohorts(list);
+        if (!selectedCohortId && list.length > 0) {
+          setSelectedCohortId(list[0]._id);
+        }
+      })
+      .catch(() => {});
+  }, [user, selectedCohortId, setSelectedCohortId]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = document.activeElement?.tagName?.toLowerCase();
+      const inInput = tag === 'input' || tag === 'textarea' || tag === 'select';
+      if (inInput) return;
+
+      if (e.key === '?') {
+        e.preventDefault();
+        setShowShortcuts((v) => !v);
+      } else if (e.key === '/') {
+        const searchEl = document.querySelector('[data-search-input="true"]');
+        if (searchEl) {
+          e.preventDefault();
+          searchEl.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
+  return (
+    <>
+      {offline && (
+        <div className="banner-warn" role="alert">
+          <span>API connection unavailable. Check your server or network connection.</span>
+          <button type="button" className="btn" onClick={refreshMe}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      <header className="nav-bar">
+        <div className="nav-inner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+            <Link
+              to="/"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                fontFamily: 'var(--font-serif)',
+                fontWeight: 700,
+                fontSize: '1.15rem',
+                color: 'var(--text)',
+              }}
+            >
+              <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
+                <circle cx="16" cy="16" r="13" fill="none" stroke="var(--forest)" strokeWidth="2.5" />
+                <circle cx="16" cy="16" r="8" fill="none" stroke="var(--river)" strokeWidth="2" />
+                <circle cx="16" cy="16" r="3.5" fill="var(--terracotta)" />
+              </svg>
+              IncubAI
+            </Link>
+
+            {user && (
+              <nav className="nav-links" aria-label="Primary navigation">
+                {user.role === 'founder' && (
+                  <>
+                    <NavLink to="/founder/startup" className="nav-link">
+                      My Startup
+                    </NavLink>
+                    <NavLink to="/founder/apply" className="nav-link">
+                      Application
+                    </NavLink>
+                  </>
+                )}
+                {user.role === 'mentor' && (
+                  <NavLink to="/mentor" className="nav-link">
+                    Mentor Desk
+                  </NavLink>
+                )}
+                {user.role === 'admin' && (
+                  <>
+                    <NavLink to="/admin/cohorts" className="nav-link">
+                      Cohorts
+                    </NavLink>
+                    <NavLink to="/admin/applications" className="nav-link">
+                      Applications
+                    </NavLink>
+                    <NavLink to="/admin/analytics" className="nav-link">
+                      Analytics
+                    </NavLink>
+                    <NavLink to="/admin/import" className="nav-link">
+                      Import
+                    </NavLink>
+                    <NavLink to="/admin/allocation" className="nav-link">
+                      Allocation
+                    </NavLink>
+                    <NavLink to="/admin/reports" className="nav-link">
+                      Reports
+                    </NavLink>
+                    <NavLink to="/admin/audit" className="nav-link">
+                      Audit
+                    </NavLink>
+                  </>
+                )}
+              </nav>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {user && cohorts.length > 0 && user.role === 'admin' && (
+              <select
+                aria-label="Active cohort selector"
+                className="select"
+                style={{ width: 'auto', padding: '0.3rem 0.5rem' }}
+                value={selectedCohortId}
+                onChange={(e) => setSelectedCohortId(e.target.value)}
+              >
+                {cohorts.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.name} ({c.status})
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <button
+              type="button"
+              className="btn"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+            >
+              {theme === 'light' ? 'Dark' : 'Light'}
+            </button>
+
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setShowShortcuts(true)}
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
+            >
+              ?
+            </button>
+
+            {user ? (
+              <>
+                <Link to="/settings" className="nav-link">
+                  {user.name} ({user.role})
+                </Link>
+                <button type="button" className="btn" onClick={handleLogout}>
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="btn">
+                  Login
+                </Link>
+                <Link to="/signup" className="btn btn-primary">
+                  Founder Signup
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <Modal open={showShortcuts} title="Keyboard Shortcuts" onClose={() => setShowShortcuts(false)}>
+        <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>
+          <li>
+            <kbd className="mono">?</kbd> — Open or close this shortcuts dialog
+          </li>
+          <li>
+            <kbd className="mono">/</kbd> — Focus search input on list views
+          </li>
+          <li>
+            <kbd className="mono">Escape</kbd> — Close active modal dialog
+          </li>
+        </ul>
+      </Modal>
+    </>
+  );
+}
