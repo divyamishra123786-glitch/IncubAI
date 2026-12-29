@@ -8,6 +8,7 @@ const { notFoundHandler, errorHandler } = require('./middleware/errors');
 const authRoutes = require('./routes/auth');
 const mentorInviteRoutes = require('./routes/mentorInvites');
 const cohortRoutes = require('./routes/cohorts');
+const { router: startupRoutes } = require('./routes/startups');
 
 /**
  * Builds the Express application with security middleware, API routes, and error handling.
@@ -41,6 +42,7 @@ function createApp(config) {
   app.use('/api', authRoutes);
   app.use('/api', mentorInviteRoutes);
   app.use('/api', cohortRoutes);
+  app.use('/api', startupRoutes);
 
   // Serve built React frontend in production when client/dist exists
   const clientDist = path.resolve(process.cwd(), 'client', 'dist');
