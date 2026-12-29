@@ -12,6 +12,8 @@ const { router: startupRoutes } = require('./routes/startups');
 const evaluationRoutes = require('./routes/evaluations');
 const kpiRoutes = require('./routes/kpis');
 const auditRoutes = require('./routes/audit');
+const modelRoutes = require('./routes/models');
+const historicalRoutes = require('./routes/historical');
 
 /**
  * Builds the Express application with security middleware, API routes, and error handling.
@@ -31,7 +33,11 @@ function createApp(config) {
     })
   );
   app.use(cookieParser());
-  app.use(express.json({ limit: '100kb' }));
+  app.use('/api/historical/import', express.json({ limit: '1mb' }));
+  app.use((req, res, next) => {
+    if (req.path === '/api/historical/import') return next();
+    return express.json({ limit: '100kb' })(req, res, next);
+  });
 
   app.get('/health', (_req, res) => {
     res.json({
@@ -49,6 +55,8 @@ function createApp(config) {
   app.use('/api', evaluationRoutes);
   app.use('/api', kpiRoutes);
   app.use('/api', auditRoutes);
+  app.use('/api', modelRoutes);
+  app.use('/api', historicalRoutes);
 
   // Serve built React frontend in production when client/dist exists
   const clientDist = path.resolve(process.cwd(), 'client', 'dist');
