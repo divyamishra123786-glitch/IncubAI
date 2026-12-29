@@ -3,7 +3,9 @@ const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
+const { csrfProtection } = require('./middleware/csrf');
 const { notFoundHandler, errorHandler } = require('./middleware/errors');
+const authRoutes = require('./routes/auth');
 
 /**
  * Builds the Express application with security middleware, API routes, and error handling.
@@ -33,7 +35,8 @@ function createApp(config) {
     });
   });
 
-  // API routes will be mounted here as modules are added.
+  app.use('/api', csrfProtection);
+  app.use('/api', authRoutes);
 
   // Serve built React frontend in production when client/dist exists
   const clientDist = path.resolve(process.cwd(), 'client', 'dist');
