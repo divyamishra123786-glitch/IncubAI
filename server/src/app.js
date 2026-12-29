@@ -6,6 +6,8 @@ const cookieParser = require('cookie-parser');
 const { csrfProtection } = require('./middleware/csrf');
 const { notFoundHandler, errorHandler } = require('./middleware/errors');
 const authRoutes = require('./routes/auth');
+const mentorInviteRoutes = require('./routes/mentorInvites');
+const cohortRoutes = require('./routes/cohorts');
 
 /**
  * Builds the Express application with security middleware, API routes, and error handling.
@@ -37,6 +39,8 @@ function createApp(config) {
 
   app.use('/api', csrfProtection);
   app.use('/api', authRoutes);
+  app.use('/api', mentorInviteRoutes);
+  app.use('/api', cohortRoutes);
 
   // Serve built React frontend in production when client/dist exists
   const clientDist = path.resolve(process.cwd(), 'client', 'dist');
