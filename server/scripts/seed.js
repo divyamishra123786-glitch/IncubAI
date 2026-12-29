@@ -1,6 +1,7 @@
 const path = require('path');
 const dotenv = require('dotenv');
 const mongoose = require('mongoose');
+const { connectDb } = require('../src/db');
 const { User, hashPassword } = require('../src/models/User');
 const { Cohort } = require('../src/models/Cohort');
 const { Startup, SECTORS, STAGES } = require('../src/models/Startup');
@@ -39,7 +40,7 @@ async function runSeed(mongoUri) {
 
   const shouldDisconnect = mongoose.connection.readyState === 0;
   if (shouldDisconnect) {
-    await mongoose.connect(mongoUri);
+    await connectDb(mongoUri);
   }
 
   // Clear existing collections for clean repeatable demo state

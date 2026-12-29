@@ -66,7 +66,10 @@ export async function apiRequest(path, options = {}) {
     const msg =
       res.status === 429
         ? 'Rate limit reached. Please wait a moment and try again.'
-        : data?.error?.message || `Request failed (${res.status})`;
+        : data?.error?.message ||
+          (res.status >= 500
+            ? `Backend API unavailable (${res.status}). Ensure the server is running.`
+            : `Request failed (${res.status})`);
     throw new ApiError(res.status, code, msg);
   }
 
