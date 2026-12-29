@@ -52,7 +52,6 @@ async function runSeed(mongoUri) {
     HistoricalRecord.deleteMany({}),
     ModelVersion.deleteMany({}),
     AllocationPlan.deleteMany({}),
-    AuditLog.deleteMany({}),
   ]);
 
   const adminPass = await hashPassword('AdminPass123!');
