@@ -4,6 +4,7 @@ import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import GrowthRings from '../../components/GrowthRings';
 import { EmptyState, Skeleton } from '../../components/CommonUI';
+import Modal from '../../components/Modal';
 import { ForecastFanChart, LineTrendChart } from '../../charts/SvgCharts';
 import { formatINR } from '../../utils/chartHelpers';
 
@@ -14,6 +15,7 @@ export default function FounderStartupPage() {
   const [forecast, setForecast] = useState(null);
   const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [editKpi, setEditKpi] = useState(null);
   const [kpiForm, setKpiForm] = useState({
     month: '2026-12',
     revenueINR: 0,
@@ -83,6 +85,35 @@ export default function FounderStartupPage() {
     }
   };
 
+  const handleUpdateKpi = async (e) => {
+    e.preventDefault();
+    if (!startup || !editKpi) return;
+    setBusy(true);
+    try {
+      await api.patch(`/api/startups/${startup._id}/kpis/${editKpi._id}`, {
+        revenueINR: Number(editKpi.revenueINR),
+        burnINR: Number(editKpi.burnINR),
+        cashINR: Number(editKpi.cashINR),
+        customers: Number(editKpi.customers),
+        milestonesDone: Number(editKpi.milestonesDone),
+        milestonesPlanned: Number(editKpi.milestonesPlanned),
+        mentorSessions: Number(editKpi.mentorSessions),
+      });
+      addToast('KPI updated', 'success');
+      setEditKpi(null);
+      await loadData();
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const kpiPerformanceData = kpis.map((k) => ({
+    month: k.month,
+    milestonePct: k.milestonesPlanned > 0 ? Math.round((k.milestonesDone / k.milestonesPlanned) * 100) : 0,
+  }));
+
   if (loading) return <main className="container"><Skeleton rows={6} /></main>;
 
   if (!startup) {
@@ -126,10 +157,10 @@ export default function FounderStartupPage() {
       </div>
 
       <div className="grid-12" style={{ marginBottom: '1rem' }}>
-        <div className="col-6">
+        <div className="col-4">
           <LineTrendChart title="Monthly Revenue Trend" data={kpis} xKey="month" yKey="revenueINR" />
         </div>
-        <div className="col-6">
+        <div className="col-4">
           <LineTrendChart
             title="Customer Growth"
             data={kpis}
@@ -137,6 +168,16 @@ export default function FounderStartupPage() {
             yKey="customers"
             formatY={(v) => String(Math.round(v))}
             color="var(--river)"
+          />
+        </div>
+        <div className="col-4">
+          <LineTrendChart
+            title="KPI Performance (Milestones %)"
+            data={kpiPerformanceData}
+            xKey="month"
+            yKey="milestonePct"
+            formatY={(v) => `${Math.round(v)}%`}
+            color="var(--forest)"
           />
         </div>
       </div>
@@ -212,24 +253,61 @@ export default function FounderStartupPage() {
                   <th>Cash</th>
                   <th>Customers</th>
                   <th>Milestones</th>
+                  <th>Edit</th>
                 </tr>
               </thead>
               <tbody>
-                {kpis.map((k) => (
-                  <tr key={k._id}>
-                    <td className="mono">{k.month}</td>
-                    <td className="mono">{formatINR(k.revenueINR)}</td>
-                    <td className="mono">{formatINR(k.burnINR)}</td>
-                    <td className="mono">{formatINR(k.cashINR)}</td>
-                    <td className="mono">{k.customers}</td>
-                    <td className="mono">{k.milestonesDone}/{k.milestonesPlanned}</td>
-                  </tr>
-                ))}
+                {kpis.map((k) => {
+                  const within7Days = Date.now() - new Date(k.createdAt).getTime() <= 7 * 86400 * 1000;
+                  return (
+                    <tr key={k._id}>
+                      <td className="mono">{k.month}</td>
+                      <td className="mono">{formatINR(k.revenueINR)}</td>
+                      <td className="mono">{formatINR(k.burnINR)}</td>
+                      <td className="mono">{formatINR(k.cashINR)}</td>
+                      <td className="mono">{k.customers}</td>
+                      <td className="mono">{k.milestonesDone}/{k.milestonesPlanned}</td>
+                      <td>
+                        {within7Days ? (
+                          <button type="button" className="btn" style={{ padding: '0.2rem 0.5rem', fontSize: '0.78rem' }} onClick={() => setEditKpi({ ...k })}>
+                            Edit
+                          </button>
+                        ) : (
+                          <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Locked</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
         </div>
       </div>
+
+      <Modal open={Boolean(editKpi)} title={`Edit KPI (${editKpi?.month || ''})`} onClose={() => setEditKpi(null)}>
+        {editKpi && (
+          <form onSubmit={handleUpdateKpi} style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            <div>
+              <label className="label" htmlFor="ek-rev">Revenue (INR)</label>
+              <input id="ek-rev" type="number" min={0} className="input" value={editKpi.revenueINR} onChange={(e) => setEditKpi({ ...editKpi, revenueINR: e.target.value })} />
+            </div>
+            <div>
+              <label className="label" htmlFor="ek-burn">Burn (INR)</label>
+              <input id="ek-burn" type="number" min={0} className="input" value={editKpi.burnINR} onChange={(e) => setEditKpi({ ...editKpi, burnINR: e.target.value })} />
+            </div>
+            <div>
+              <label className="label" htmlFor="ek-cash">Cash (INR)</label>
+              <input id="ek-cash" type="number" min={0} className="input" value={editKpi.cashINR} onChange={(e) => setEditKpi({ ...editKpi, cashINR: e.target.value })} />
+            </div>
+            <div>
+              <label className="label" htmlFor="ek-cust">Customers</label>
+              <input id="ek-cust" type="number" min={0} className="input" value={editKpi.customers} onChange={(e) => setEditKpi({ ...editKpi, customers: e.target.value })} />
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={busy}>Save KPI Changes</button>
+          </form>
+        )}
+      </Modal>
     </main>
   );
 }

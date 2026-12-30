@@ -16,6 +16,8 @@ export default function AdminStartupDetailPage() {
   const [kpis, setKpis] = useState([]);
   const [forecast, setForecast] = useState(null);
   const [evalAgg, setEvalAgg] = useState(null);
+  const [mentors, setMentors] = useState([]);
+  const [selectedReviewers, setSelectedReviewers] = useState([]);
   const [narrative, setNarrative] = useState(null);
   const [outcome, setOutcome] = useState('accept');
   const [reason, setReason] = useState('');
@@ -32,10 +34,12 @@ export default function AdminStartupDetailPage() {
         api.get(`/api/startups/${id}/evaluations`),
       ]);
       setStartup(sRes.startup);
+      setSelectedReviewers((sRes.startup?.reviewerIds || []).map(String));
       setKpis(kRes.kpis || []);
       setHealth(hRes.health);
       setEvalAgg(eRes.aggregate);
 
+      api.get('/api/admin/mentors').then((m) => setMentors(m.mentors || [])).catch(() => {});
       api.get(`/api/startups/${id}/prediction`).then(setPrediction).catch(() => setPrediction(null));
       if ((kRes.kpis || []).length >= 3) {
         api.get(`/api/startups/${id}/forecast`).then((r) => setForecast(r.forecast)).catch(() => {});
@@ -75,6 +79,23 @@ export default function AdminStartupDetailPage() {
     try {
       const res = await api.post(`/api/startups/${id}/narrative`);
       setNarrative(res.narrative);
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAssignReviewers = async () => {
+    if (selectedReviewers.length === 0) {
+      addToast('Select at least one mentor reviewer', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.post(`/api/startups/${id}/reviewers`, { reviewerIds: selectedReviewers });
+      addToast('Mentor reviewers assigned', 'success');
+      await loadAll();
     } catch (err) {
       addToast(err.message, 'error');
     } finally {
@@ -166,6 +187,21 @@ export default function AdminStartupDetailPage() {
         </div>
       </div>
 
+      {health?.breakdown && (
+        <div style={{ marginBottom: '1rem' }}>
+          <BarChart
+            title="Health Score Breakdown"
+            items={[
+              { label: `Model Probability (max ${health.breakdown.modelProbability.max})`, value: health.breakdown.modelProbability.score ?? 0, tone: 'positive' },
+              { label: `Runway (max ${health.breakdown.runway.max})`, value: health.breakdown.runway.score ?? 0, tone: 'watch' },
+              { label: `KPI Trend (max ${health.breakdown.kpiTrend.max})`, value: health.breakdown.kpiTrend.score ?? 0, tone: 'positive' },
+              { label: `Milestones (max ${health.breakdown.milestoneCompletion.max})`, value: health.breakdown.milestoneCompletion.score ?? 0, tone: 'watch' },
+              { label: `Mentor Engagement (max ${health.breakdown.mentorEngagement.max})`, value: health.breakdown.mentorEngagement.score ?? 0, tone: 'positive' },
+            ]}
+          />
+        </div>
+      )}
+
       {prediction && (
         <div style={{ marginBottom: '1rem' }}>
           <BarChart
@@ -193,37 +229,75 @@ export default function AdminStartupDetailPage() {
         </div>
       </div>
 
-      <div className="card">
-        <h3>Human Decision Panel</h3>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-          AI provides recommendations only. Accepting, waitlisting, or rejecting requires a written reason (10–500 characters) and is permanently audit-logged.
-        </p>
-        <form onSubmit={handleDecision} style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', maxWidth: '600px' }}>
-          <div>
-            <label className="label" htmlFor="dec-outcome">Outcome</label>
-            <select id="dec-outcome" className="select" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
-              <option value="accept">Accept</option>
-              <option value="waitlist">Waitlist</option>
-              <option value="reject">Reject</option>
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="dec-reason">Written Reason (10–500 chars)</label>
-            <textarea
-              id="dec-reason"
-              className="textarea"
-              rows={3}
-              required
-              minLength={10}
-              maxLength={500}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </div>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
-            Record Human Decision
+      <div className="grid-12">
+        <div className="col-7 card">
+          <h3>Human Decision Panel</h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+            AI provides recommendations only. Accepting, waitlisting, or rejecting requires a written reason (10–500 characters) and is permanently audit-logged.
+          </p>
+          <form onSubmit={handleDecision} style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+            <div>
+              <label className="label" htmlFor="dec-outcome">Outcome</label>
+              <select id="dec-outcome" className="select" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
+                <option value="accept">Accept</option>
+                <option value="waitlist">Waitlist</option>
+                <option value="reject">Reject</option>
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="dec-reason">Written Reason (10–500 chars)</label>
+              <textarea
+                id="dec-reason"
+                className="textarea"
+                rows={3}
+                required
+                minLength={10}
+                maxLength={500}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              Record Human Decision
+            </button>
+          </form>
+        </div>
+
+        <div className="col-5 card">
+          <h3>Assign Mentor Reviewers</h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+            Select mentors to grant review access and enable rubric evaluations.
+          </p>
+          {mentors.length === 0 ? (
+            <p style={{ color: 'var(--text-muted)' }}>No mentor accounts registered yet.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '0.8rem' }}>
+              {mentors.map((m) => {
+                const checked = selectedReviewers.includes(m.id);
+                return (
+                  <label key={m.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setSelectedReviewers((prev) =>
+                          e.target.checked ? [...prev, m.id] : prev.filter((x) => x !== m.id)
+                        )
+                      }
+                    />
+                    <span>{m.name}</span>
+                    <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      ({(m.skills || []).join(', ') || 'general'})
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          <button type="button" className="btn" disabled={busy || mentors.length === 0} onClick={handleAssignReviewers}>
+            Save Reviewers
           </button>
-        </form>
+        </div>
       </div>
     </main>
   );

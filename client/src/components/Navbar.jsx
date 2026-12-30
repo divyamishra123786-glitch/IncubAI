@@ -10,6 +10,7 @@ export default function Navbar() {
   const { theme, toggleTheme } = useTheme();
   const [cohorts, setCohorts] = useState([]);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -87,48 +88,62 @@ export default function Navbar() {
             </Link>
 
             {user && (
-              <nav className="nav-links" aria-label="Primary navigation">
-                {user.role === 'founder' && (
-                  <>
-                    <NavLink to="/founder/startup" className="nav-link">
-                      My Startup
+              <>
+                <button
+                  type="button"
+                  className="btn nav-mobile-toggle"
+                  aria-expanded={menuOpen}
+                  aria-label="Toggle navigation menu"
+                  onClick={() => setMenuOpen((v) => !v)}
+                >
+                  Menu
+                </button>
+                <nav
+                  className={`nav-links nav-links-collapsible ${menuOpen ? 'open' : ''}`}
+                  aria-label="Primary navigation"
+                >
+                  {user.role === 'founder' && (
+                    <>
+                      <NavLink to="/founder/startup" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        My Startup
+                      </NavLink>
+                      <NavLink to="/founder/apply" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Application
+                      </NavLink>
+                    </>
+                  )}
+                  {user.role === 'mentor' && (
+                    <NavLink to="/mentor" className="nav-link" onClick={() => setMenuOpen(false)}>
+                      Mentor Desk
                     </NavLink>
-                    <NavLink to="/founder/apply" className="nav-link">
-                      Application
-                    </NavLink>
-                  </>
-                )}
-                {user.role === 'mentor' && (
-                  <NavLink to="/mentor" className="nav-link">
-                    Mentor Desk
-                  </NavLink>
-                )}
-                {user.role === 'admin' && (
-                  <>
-                    <NavLink to="/admin/cohorts" className="nav-link">
-                      Cohorts
-                    </NavLink>
-                    <NavLink to="/admin/applications" className="nav-link">
-                      Applications
-                    </NavLink>
-                    <NavLink to="/admin/analytics" className="nav-link">
-                      Analytics
-                    </NavLink>
-                    <NavLink to="/admin/import" className="nav-link">
-                      Import
-                    </NavLink>
-                    <NavLink to="/admin/allocation" className="nav-link">
-                      Allocation
-                    </NavLink>
-                    <NavLink to="/admin/reports" className="nav-link">
-                      Reports
-                    </NavLink>
-                    <NavLink to="/admin/audit" className="nav-link">
-                      Audit
-                    </NavLink>
-                  </>
-                )}
-              </nav>
+                  )}
+                  {user.role === 'admin' && (
+                    <>
+                      <NavLink to="/admin/cohorts" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Cohorts
+                      </NavLink>
+                      <NavLink to="/admin/applications" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Applications
+                      </NavLink>
+                      <NavLink to="/admin/analytics" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Analytics
+                      </NavLink>
+                      <NavLink to="/admin/import" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Import
+                      </NavLink>
+                      <NavLink to="/admin/allocation" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Allocation
+                      </NavLink>
+                      <NavLink to="/admin/reports" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Reports
+                      </NavLink>
+                      <NavLink to="/admin/audit" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Audit
+                      </NavLink>
+                    </>
+                  )}
+                </nav>
+              </>
             )}
           </div>
 
@@ -179,11 +194,11 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                <Link to="/login" className="btn">
-                  Login
+                <Link to="/login" className="nav-link">
+                  Sign in
                 </Link>
                 <Link to="/signup" className="btn btn-primary">
-                  Founder Signup
+                  Apply as Founder
                 </Link>
               </>
             )}

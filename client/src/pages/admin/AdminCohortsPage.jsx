@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import { BarChart } from '../../charts/SvgCharts';
 import { formatINR } from '../../utils/chartHelpers';
 import { Skeleton } from '../../components/CommonUI';
+import Modal from '../../components/Modal';
 
 export default function AdminCohortsPage() {
   const { selectedCohortId, setSelectedCohortId } = useAuth();
@@ -13,6 +14,15 @@ export default function AdminCohortsPage() {
   const [overview, setOverview] = useState(null);
   const [invite, setInvite] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({
+    status: 'open',
+    fundingINR: 0,
+    mentorSlots: 0,
+    seats: 0,
+    labHours: 0,
+    cloudCreditsINR: 0,
+  });
   const [form, setForm] = useState({
     name: '',
     startsOn: '2026-06-01',
@@ -83,6 +93,40 @@ export default function AdminCohortsPage() {
     }
   };
 
+  const openEditModal = () => {
+    if (!overview?.cohort) return;
+    const c = overview.cohort;
+    setEditForm({
+      status: c.status,
+      fundingINR: c.budget.fundingINR,
+      mentorSlots: c.budget.mentorSlots,
+      seats: c.budget.seats,
+      labHours: c.budget.labHours,
+      cloudCreditsINR: c.budget.cloudCreditsINR,
+    });
+    setEditOpen(true);
+  };
+
+  const handleUpdateCohort = async (e) => {
+    e.preventDefault();
+    if (!overview?.cohort) return;
+    try {
+      await api.patch(`/api/cohorts/${overview.cohort._id}`, { status: editForm.status });
+      await api.patch(`/api/cohorts/${overview.cohort._id}/budget`, {
+        fundingINR: Number(editForm.fundingINR),
+        mentorSlots: Number(editForm.mentorSlots),
+        seats: Number(editForm.seats),
+        labHours: Number(editForm.labHours),
+        cloudCreditsINR: Number(editForm.cloudCreditsINR),
+      });
+      addToast('Cohort and budget updated', 'success');
+      setEditOpen(false);
+      await loadCohorts();
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
+
   if (loading) return <main className="container"><Skeleton rows={6} /></main>;
 
   return (
@@ -91,15 +135,20 @@ export default function AdminCohortsPage() {
 
       {overview && (
         <section className="grid-12" style={{ marginBottom: '1.25rem' }}>
-          <div className="col-4 card">
-            <h3>{overview.cohort.name}</h3>
-            <p className="mono" style={{ margin: '0.25rem 0' }}>
-              Status: {overview.cohort.status} · Startups: {overview.totalStartups}
-            </p>
-            <p className="mono" style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-              Funding Budget: {formatINR(overview.cohort.budget.fundingINR)} · Seats: {overview.cohort.budget.seats} ·
-              Lab Hours: {overview.cohort.budget.labHours}
-            </p>
+          <div className="col-12 card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+            <div>
+              <h3>{overview.cohort.name}</h3>
+              <p className="mono" style={{ margin: '0.25rem 0' }}>
+                Status: {overview.cohort.status} · Startups: {overview.totalStartups}
+              </p>
+              <p className="mono" style={{ fontSize: '0.84rem', color: 'var(--text-muted)', margin: 0 }}>
+                Funding: {formatINR(overview.cohort.budget.fundingINR)} · Mentor slots: {overview.cohort.budget.mentorSlots} · Seats: {overview.cohort.budget.seats} ·
+                Lab hours: {overview.cohort.budget.labHours} · Cloud: {formatINR(overview.cohort.budget.cloudCreditsINR)}
+              </p>
+            </div>
+            <button type="button" className="btn" onClick={openEditModal}>
+              Edit Cohort & Budget
+            </button>
           </div>
           <div className="col-4">
             <BarChart
@@ -111,6 +160,12 @@ export default function AdminCohortsPage() {
             <BarChart
               title="Sector Distribution"
               items={Object.entries(overview.sectorMix).map(([k, v]) => ({ label: k, value: v, tone: 'watch' }))}
+            />
+          </div>
+          <div className="col-4">
+            <BarChart
+              title="Stage Distribution"
+              items={Object.entries(overview.stageMix || {}).map(([k, v]) => ({ label: k, value: v, tone: 'positive' }))}
             />
           </div>
         </section>
@@ -190,6 +245,42 @@ export default function AdminCohortsPage() {
           </ul>
         </div>
       </div>
+
+      <Modal open={editOpen} title="Edit Cohort & Budget" onClose={() => setEditOpen(false)}>
+        <form onSubmit={handleUpdateCohort} style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+          <div>
+            <label className="label" htmlFor="ec-status">Status</label>
+            <select id="ec-status" className="select" value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}>
+              <option value="open">open</option>
+              <option value="running">running</option>
+              <option value="closed">closed</option>
+            </select>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+            <div>
+              <label className="label" htmlFor="ec-fund">Funding (INR)</label>
+              <input id="ec-fund" type="number" min={0} className="input" value={editForm.fundingINR} onChange={(e) => setEditForm({ ...editForm, fundingINR: e.target.value })} />
+            </div>
+            <div>
+              <label className="label" htmlFor="ec-mentors">Mentor Slots</label>
+              <input id="ec-mentors" type="number" min={0} className="input" value={editForm.mentorSlots} onChange={(e) => setEditForm({ ...editForm, mentorSlots: e.target.value })} />
+            </div>
+            <div>
+              <label className="label" htmlFor="ec-seats">Seats</label>
+              <input id="ec-seats" type="number" min={0} className="input" value={editForm.seats} onChange={(e) => setEditForm({ ...editForm, seats: e.target.value })} />
+            </div>
+            <div>
+              <label className="label" htmlFor="ec-lab">Lab Hours</label>
+              <input id="ec-lab" type="number" min={0} className="input" value={editForm.labHours} onChange={(e) => setEditForm({ ...editForm, labHours: e.target.value })} />
+            </div>
+          </div>
+          <div>
+            <label className="label" htmlFor="ec-cloud">Cloud Credits (INR)</label>
+            <input id="ec-cloud" type="number" min={0} className="input" value={editForm.cloudCreditsINR} onChange={(e) => setEditForm({ ...editForm, cloudCreditsINR: e.target.value })} />
+          </div>
+          <button type="submit" className="btn btn-primary">Save Cohort Changes</button>
+        </form>
+      </Modal>
     </main>
   );
 }

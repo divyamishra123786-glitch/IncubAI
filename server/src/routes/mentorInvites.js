@@ -84,6 +84,32 @@ router.get(
   }
 );
 
+router.get(
+  '/admin/mentors',
+  requireAuth,
+  requireRole('admin'),
+  async (_req, res, next) => {
+    try {
+      const mentors = await User.find({ role: 'mentor' })
+        .select('name email skills capacityStartups')
+        .sort({ name: 1 })
+        .lean();
+
+      return res.json({
+        mentors: mentors.map((m) => ({
+          id: String(m._id),
+          name: m.name,
+          email: m.email,
+          skills: m.skills || [],
+          capacityStartups: m.capacityStartups ?? 3,
+        })),
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
 router.post(
   '/auth/signup-mentor',
   authRateLimiter,

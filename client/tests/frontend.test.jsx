@@ -467,6 +467,14 @@ describe('RoleGuard, Founder Forms, Privacy, Mentor Live Average & Admin Validat
     const AdminAllocationPage = (await import('../src/pages/admin/AdminAllocationPage')).default;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
       const u = String(url);
+      if (u.includes('/api/cohorts') && !u.includes('/plans')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({ cohorts: [{ _id: 'c1', name: 'Cohort 1', status: 'running' }] }),
+        };
+      }
       if (u.includes('/plans')) {
         return {
           ok: true,
@@ -499,5 +507,99 @@ describe('RoleGuard, Founder Forms, Privacy, Mentor Live Average & Admin Validat
 
     wrap(<AdminAllocationPage />);
     expect(await screen.findByText('Strategic Resource Allocation Planner')).toBeInTheDocument();
+    expect(screen.getByText('Resource Utilization (%)')).toBeInTheDocument();
+  });
+
+  it('AdminCohortsPage renders Stage Distribution and Edit Cohort & Budget modal', async () => {
+    const AdminCohortsPage = (await import('../src/pages/admin/AdminCohortsPage')).default;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes('/overview')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({
+            cohort: { _id: 'c1', name: 'Cohort Q1', status: 'running', budget: { fundingINR: 1000, mentorSlots: 2, seats: 5, labHours: 20, cloudCreditsINR: 500 } },
+            totalStartups: 4,
+            funnel: { accepted: 2, submitted: 2 },
+            sectorMix: { saas: 3, fintech: 1 },
+            stageMix: { mvp: 2, revenue: 2 },
+          }),
+        };
+      }
+      if (u.includes('/api/cohorts')) {
+        return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ cohorts: [{ _id: 'c1', name: 'Cohort Q1', status: 'running' }] }) };
+      }
+      return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ user: { id: 'a1', role: 'admin', name: 'A' } }) };
+    });
+
+    wrap(<AdminCohortsPage />);
+    expect(await screen.findByText('Stage Distribution')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Cohort & Budget' }));
+    expect(screen.getByRole('dialog', { name: 'Edit Cohort & Budget' })).toBeInTheDocument();
+  });
+
+  it('AdminStartupDetailPage renders Health Score Breakdown and Assign Mentor Reviewers', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes('/api/admin/mentors')) return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ mentors: [{ id: 'm1', name: 'Rohan', skills: ['saas'] }] }) };
+      if (u.includes('/kpis')) return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ kpis: [] }) };
+      if (u.includes('/health')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({
+            health: {
+              score: 75,
+              category: 'healthy',
+              confidence: 1,
+              flags: [],
+              breakdown: {
+                modelProbability: { score: 30, max: 40 },
+                runway: { score: 15, max: 20 },
+                kpiTrend: { score: 10, max: 15 },
+                milestoneCompletion: { score: 12, max: 15 },
+                mentorEngagement: { score: 8, max: 10 },
+              },
+            },
+          }),
+        };
+      }
+      if (u.includes('/evaluations')) return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ aggregate: { count: 0, overallAverage: null, disagreement: false } }) };
+      if (u.includes('/prediction')) return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ probability: 0.75, dataSource: 'synthetic', disclaimer: 'Decision support', topHelpful: [], topHarmful: [], contributions: [] }) };
+      if (u.includes('/api/startups/')) return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ startup: { _id: 's1', name: 'DetailCo', sector: 'saas', stage: 'mvp', status: 'in-review', tagline: 'Tag', reviewerIds: [] } }) };
+      return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ user: { id: 'a1', role: 'admin', name: 'A' } }) };
+    });
+
+    wrap(<AdminStartupDetailPage />);
+    expect(await screen.findByText('Health Score Breakdown')).toBeInTheDocument();
+    expect(screen.getByText('Assign Mentor Reviewers')).toBeInTheDocument();
+    expect(await screen.findByText('Rohan')).toBeInTheDocument();
+  });
+
+  it('FounderStartupPage renders KPI Performance chart and 7-day Edit modal', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes('/kpis')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({
+            kpis: [{ _id: 'k1', month: '2026-12', revenueINR: 100000, burnINR: 80000, cashINR: 900000, customers: 20, milestonesDone: 3, milestonesPlanned: 4, mentorSessions: 1, createdAt: new Date().toISOString() }],
+          }),
+        };
+      }
+      if (u.includes('/health')) return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ health: { score: 75, category: 'healthy', confidence: 0.6, flags: [] } }) };
+      if (u.includes('/api/startups')) return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ items: [{ _id: 's1', name: 'FounderCo', sector: 'saas', stage: 'mvp', status: 'accepted' }] }) };
+      return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ user: { id: 'f1', role: 'founder', name: 'F' } }) };
+    });
+
+    wrap(<FounderStartupPage />);
+    expect(await screen.findByText('KPI Performance (Milestones %)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('dialog', { name: 'Edit KPI (2026-12)' })).toBeInTheDocument();
   });
 });

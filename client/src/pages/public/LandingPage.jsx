@@ -18,20 +18,20 @@ export default function LandingPage() {
 
   return (
     <main className="container">
-      <section className="grid-12" style={{ marginBottom: '1.5rem', alignItems: 'center' }}>
-        <div className="col-8">
-          <p className="mono" style={{ color: 'var(--forest)', fontSize: '0.85rem', marginBottom: '0.4rem' }}>
-            PREDICTIVE INTELLIGENCE · SMARTER INCUBATION · BETTER STARTUP OUTCOMES
+      <section className="grid-12" style={{ marginBottom: '24px', alignItems: 'center' }}>
+        <div className="col-7">
+          <p className="mono" style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '8px' }}>
+            IncubAI · Predictive business incubation
           </p>
-          <h1 style={{ fontSize: '2.3rem', marginBottom: '0.75rem' }}>
-            Evidence-based startup incubation with transparent AI and mathematical optimization.
+          <h1 style={{ fontSize: '2.25rem', marginBottom: '12px' }}>
+            Evidence-based startup incubation with transparent models and fair allocation
           </h1>
-          <p style={{ color: 'var(--text-muted)', maxWidth: '640px', marginBottom: '1.1rem' }}>
-            IncubAI helps business incubators evaluate applications, forecast cash runway with Monte Carlo
-            simulations, detect early-warning health risks, and allocate scarce funding, mentors, seats,
-            lab hours, and cloud credits — while keeping humans in final control.
+          <p style={{ color: 'var(--text-muted)', maxWidth: '580px', marginBottom: '20px' }}>
+            Evaluate cohort applications with explainable logistic regression, forecast 24-month cash
+            runway with Monte Carlo simulation, and allocate funding, mentors, seats, lab hours, and
+            cloud credits while keeping every final decision in human hands.
           </p>
-          <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
             {user ? (
               <Link
                 to={
@@ -50,20 +50,17 @@ export default function LandingPage() {
                 <Link to="/signup" className="btn btn-primary">
                   Apply as Founder
                 </Link>
-                <Link to="/login" className="btn">
-                  Sign In
-                </Link>
-                <Link to="/signup-mentor" className="btn">
-                  Mentor Invite Signup
+                <Link to="/login" className="nav-link">
+                  Sign in or mentor invite
                 </Link>
               </>
             )}
           </div>
         </div>
-        <div className="col-4 card" style={{ textAlign: 'center' }}>
-          <GrowthRings name="Sample Startup" kpis={DEMO_KPIS} healthCategory="healthy" size={120} showLabel />
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.75rem' }}>
-            <strong>Growth Rings Identity:</strong> each concentric ring represents one incubation month;
+        <div className="col-5 card" style={{ textAlign: 'center', padding: '24px' }}>
+          <GrowthRings name="Sample Startup" kpis={DEMO_KPIS} healthCategory="healthy" size={128} showLabel />
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '12px', marginBottom: 0 }}>
+            <strong>Growth Rings identity:</strong> each concentric ring represents one incubation month;
             thickness scales with revenue, and the outer rim signals portfolio health.
           </p>
         </div>

@@ -9,7 +9,7 @@ import { formatINR } from '../../utils/chartHelpers';
 import { Skeleton } from '../../components/CommonUI';
 
 export default function AdminAllocationPage() {
-  const { selectedCohortId } = useAuth();
+  const { selectedCohortId, setSelectedCohortId } = useAuth();
   const { addToast } = useToast();
   const [plans, setPlans] = useState([]);
   const [activePlan, setActivePlan] = useState(null);
@@ -32,13 +32,26 @@ export default function AdminAllocationPage() {
   });
 
   const loadPlans = useCallback(async () => {
-    if (!selectedCohortId) {
+    let cohortId = selectedCohortId;
+    if (!cohortId) {
+      try {
+        const cRes = await api.get('/api/cohorts');
+        const first = (cRes.cohorts || [])[0];
+        if (first) {
+          cohortId = first._id;
+          setSelectedCohortId(cohortId);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    if (!cohortId) {
       setLoading(false);
       return;
     }
     setLoading(true);
     try {
-      const res = await api.get(`/api/cohorts/${selectedCohortId}/plans`);
+      const res = await api.get(`/api/cohorts/${cohortId}/plans`);
       const list = res.plans || [];
       setPlans(list);
       if (list.length > 0) {
@@ -51,7 +64,7 @@ export default function AdminAllocationPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedCohortId, addToast]);
+  }, [selectedCohortId, setSelectedCohortId, addToast]);
 
   useEffect(() => {
     loadPlans();
@@ -244,7 +257,7 @@ export default function AdminAllocationPage() {
           </div>
 
           <div className="grid-12" style={{ marginBottom: '1rem' }}>
-            <div className="col-6">
+            <div className="col-4">
               <BarChart
                 title="Optimization vs Baselines (Expected Value)"
                 items={[
@@ -254,7 +267,35 @@ export default function AdminAllocationPage() {
                 ]}
               />
             </div>
-            <div className="col-6">
+            <div className="col-4">
+              <BarChart
+                title="Resource Utilization (%)"
+                items={[
+                  {
+                    label: 'Funding',
+                    value: Math.round(((activePlan.result.summary.used?.fundingINR || 0) / Math.max(1, (activePlan.result.summary.used?.fundingINR || 0) + (activePlan.result.summary.unused?.fundingINR || 0) + (activePlan.result.summary.unused?.reserveINR || 0))) * 100),
+                    tone: 'positive',
+                  },
+                  {
+                    label: 'Seats',
+                    value: Math.round(((activePlan.result.summary.used?.seats || 0) / Math.max(1, (activePlan.result.summary.used?.seats || 0) + (activePlan.result.summary.unused?.seats || 0))) * 100),
+                    tone: 'watch',
+                  },
+                  {
+                    label: 'Lab Hours',
+                    value: Math.round(((activePlan.result.summary.used?.labHours || 0) / Math.max(1, (activePlan.result.summary.used?.labHours || 0) + (activePlan.result.summary.unused?.labHours || 0))) * 100),
+                    tone: 'positive',
+                  },
+                  {
+                    label: 'Cloud Credits',
+                    value: Math.round(((activePlan.result.summary.used?.cloudCreditsINR || 0) / Math.max(1, (activePlan.result.summary.used?.cloudCreditsINR || 0) + (activePlan.result.summary.unused?.cloudCreditsINR || 0))) * 100),
+                    tone: 'watch',
+                  },
+                ]}
+                valueFormatter={(v) => `${v}%`}
+              />
+            </div>
+            <div className="col-4">
               <MentorMatrix
                 assignments={activePlan.result.mentorAssignments}
                 startupsById={Object.fromEntries(activePlan.result.perStartup.map((s) => [s.startupId, s]))}
