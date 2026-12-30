@@ -7,6 +7,19 @@
 
 ---
 
+## Codebase Comparison: Conflicts & Duplicates Resolved
+
+| Item | `PROJECT_TECHNICAL_DOCUMENTATION.md` | Existing IncubAI Codebase (Source of Truth) | Resolution |
+|---|---|---|---|
+| **Database & ORM** | SQLite + Prisma | MongoDB + Mongoose (10 models) | Keep MongoDB + Mongoose; add 4 new Mongoose models additively |
+| **Roles** | `FOUNDER`, `REVIEWER`, `INVESTOR`, `ADMIN` | `founder`, `mentor`, `admin` | Keep `founder`, `mentor`, `admin`; Admin manages `FundingOpportunity`, Mentors review |
+| **Statuses & Fields** | `DRAFT`, `APPROVED`, `UNDER_REVIEW`; `category`, `paise` | `draft`, `submitted`, `in-review`, `accepted`, `waitlisted`, `rejected`, `graduated`, `exited`; `sector`, `INR` | Keep IncubAI lowercase statuses, `sector`, and `INR` |
+| **API Prefix & Errors** | `/api/v1/...`, `{ success, error }` | `/api/...`, `{ error: { code, message } }` | Keep `/api/...` and `{ error: { code, message } }` |
+| **CSRF & File Upload** | `Origin` check + `multer` | `X-Requested-With: incubai` + `Content-Type: application/json` | Upload via JSON `{ originalName, mimeType, dataBase64 }` with `7mb` route limit; keep zero new deps |
+| **Duplicate Features** | Status history, Scoring, Allocation | `AuditLog`, `Evaluation` (1–5 rubric), `AllocationPlan` (Knapsack/Flow/Waterfill) | Preserve all existing AI/allocation features; add `FundingOpportunity` / `FundingApplication` as external opportunities |
+
+---
+
 ## Architecture Alignment (Existing IncubAI + Reference Spec)
 
 | Layer | Current IncubAI Stack (Verified) | Reference Spec Additions to Integrate |
