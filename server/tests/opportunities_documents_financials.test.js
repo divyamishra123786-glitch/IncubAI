@@ -409,9 +409,13 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
       });
       assert.equal(dup.status, 409);
 
-      // Eligibility locked after first application -> 409
+      // Eligibility locked after first application -> 409; non-eligibility title update -> 200; founder -> 403
+      assert.equal((await founder1.patch(`/api/opportunities/${oppId}`).set(CSRF).send({ title: 'X' })).status, 403);
       const lockCheck = await admin.patch(`/api/opportunities/${oppId}`).set(CSRF).send({ minAmountINR: 600000 });
       assert.equal(lockCheck.status, 409);
+      const titleUpdate = await admin.patch(`/api/opportunities/${oppId}`).set(CSRF).send({ title: 'Seed Grant 2027 Updated' });
+      assert.equal(titleUpdate.status, 200);
+      assert.equal(titleUpdate.body.opportunity.title, 'Seed Grant 2027 Updated');
 
       // Transition submitted -> under-review -> accepted (founder gets 403)
       assert.equal((await founder1.patch(`/api/applications/${appId}/status`).set(CSRF).send({ status: 'under-review' })).status, 403);
@@ -433,6 +437,27 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
       // Cannot withdraw already accepted application -> 409
       const wFail = await founder1.post(`/api/applications/${appId}/withdraw`).set(CSRF);
       assert.equal(wFail.status, 409);
+
+      // Valid withdraw of a submitted application -> 200
+      const opp2 = await admin.post('/api/opportunities').set(CSRF).send({
+        title: 'Second Grant',
+        description: 'Open grant for withdrawal test case',
+        minStageRank: 1,
+        maxStageRank: 4,
+        minAmountINR: 100000,
+        maxAmountINR: 5000000,
+        opensAt: '2026-01-01',
+        deadline: '2028-01-01',
+        status: 'open',
+      });
+      const app2 = await founder1.post(`/api/opportunities/${opp2.body.opportunity._id}/applications`).set(CSRF).send({
+        startupId,
+        amountRequestedINR: 1000000,
+      });
+      assert.equal(app2.status, 201);
+      const wOk = await founder1.post(`/api/applications/${app2.body.application._id}/withdraw`).set(CSRF);
+      assert.equal(wOk.status, 200);
+      assert.equal(wOk.body.application.status, 'withdrawn');
     });
   });
 });
