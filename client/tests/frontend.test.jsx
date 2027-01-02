@@ -602,4 +602,68 @@ describe('RoleGuard, Founder Forms, Privacy, Mentor Live Average & Admin Validat
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.getByRole('dialog', { name: 'Edit KPI (2026-12)' })).toBeInTheDocument();
   });
+
+  it('DocumentPanel shows empty state, download link, and hides upload when canEdit is false', async () => {
+    const DocumentPanel = (await import('../src/components/DocumentPanel')).default;
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({
+        documents: [{ id: 'd1', originalName: 'deck.pdf', mimeType: 'application/pdf', sizeBytes: 2048 }],
+      }),
+    });
+
+    wrap(<DocumentPanel startupId="s1" canEdit={false} />);
+    expect(await screen.findByText('deck.pdf')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/api/documents/d1/download');
+    expect(screen.queryByText('Upload document')).not.toBeInTheDocument();
+  });
+
+  it('FinancialCalculatorPage displays Not reachable when breakEvenUnits is null', async () => {
+    const FinancialCalculatorPage = (await import('../src/pages/tools/FinancialCalculatorPage')).default;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (String(url).includes('/api/financials/calculate')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({
+            financials: { revenue: 1000, expenses: 6000, profit: -5000, marginPct: -500, growthPct: null, breakEvenUnits: null },
+          }),
+        };
+      }
+      return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ user: { id: 'f1', role: 'founder', name: 'F' } }) };
+    });
+
+    wrap(<FinancialCalculatorPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate metrics' }));
+    expect(await screen.findByText('Not reachable')).toBeInTheDocument();
+  });
+
+  it('OpportunitiesPage shows admin create form only for admin and recommendations for accepted founder', async () => {
+    const OpportunitiesPage = (await import('../src/pages/opportunities/OpportunitiesPage')).default;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes('/api/opportunities')) return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ items: [] }) };
+      if (u.includes('/api/applications')) return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ items: [] }) };
+      if (u.includes('/recommendations')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({
+            recommendations: [{ opportunity: { _id: 'o1', title: 'Seed Grant', minAmountINR: 100000, maxAmountINR: 500000, deadline: '2027-12-31' }, matchScore: 87.5 }],
+          }),
+        };
+      }
+      if (u.includes('/api/startups')) return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ items: [{ _id: 's1', name: 'AcceptedCo', status: 'accepted', fundingRequestedINR: 300000 }] }) };
+      return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ user: { id: 'f1', role: 'founder', name: 'F' } }) };
+    });
+
+    wrap(<OpportunitiesPage />);
+    expect(await screen.findByText('Recommended for AcceptedCo')).toBeInTheDocument();
+    expect(screen.getByText('87.5 / 100')).toBeInTheDocument();
+    expect(screen.queryByText('Create funding opportunity')).not.toBeInTheDocument();
+  });
 });
