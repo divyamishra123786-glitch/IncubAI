@@ -18,6 +18,7 @@ const planRoutes = require('./routes/plans');
 const reportRoutes = require('./routes/reports');
 const financialRoutes = require('./routes/financials');
 const documentRoutes = require('./routes/documents');
+const opportunityRoutes = require('./routes/opportunities');
 
 /**
  * Builds the Express application with security middleware, API routes, and error handling.
@@ -68,6 +69,7 @@ function createApp(config) {
   app.use('/api', reportRoutes);
   app.use('/api', financialRoutes);
   app.use('/api', documentRoutes);
+  app.use('/api', opportunityRoutes);
 
   // Serve built React frontend in production when client/dist exists
   const clientDist = path.resolve(process.cwd(), 'client', 'dist');
