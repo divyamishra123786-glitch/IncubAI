@@ -145,7 +145,7 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
     const spoofedExeB64 = Buffer.from('MZ\x90\x00This is an executable renamed to pdf').toString('base64');
 
     it('uploads valid PDF, downloads with attachment headers, enforces 404 for other founders, and deletes on draft', async () => {
-      const { founder1, founder2, startupId } = await seedActors();
+      const { founder1, founder2, mentor, startupId } = await seedActors();
 
       const up = await founder1.post(`/api/startups/${startupId}/documents`).set(CSRF).send({
         originalName: 'pitch-deck.pdf',
@@ -171,6 +171,16 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
       assert.equal(del.status, 204);
       const after = await founder1.get(`/api/startups/${startupId}/documents`);
       assert.equal(after.body.documents.length, 0);
+
+      // Wrong roles & another founder cannot upload to startupId
+      const f2Up = await founder2.post(`/api/startups/${startupId}/documents`).set(CSRF).send({
+        originalName: 'other.pdf', mimeType: 'application/pdf', dataBase64: validPdfB64,
+      });
+      assert.equal(f2Up.status, 404);
+      const mUp = await mentor.post(`/api/startups/${startupId}/documents`).set(CSRF).send({
+        originalName: 'm.pdf', mimeType: 'application/pdf', dataBase64: validPdfB64,
+      });
+      assert.equal(mUp.status, 403);
     });
 
     it('rejects spoofed magic bytes (415) and oversized > 5 MB file (413)', async () => {
@@ -262,9 +272,9 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
     });
 
     it('enforces RBAC, eligibility locking, duplicate 409, deadline 422, status transitions & anonymized comments', async () => {
-      const { admin, founder1, mentor, mentorId, startupId } = await seedActors();
+      const { admin, founder1, founder2, mentor, mentorId, startupId } = await seedActors();
 
-      // Founder cannot create opportunity
+      // Founder and mentor cannot create opportunity
       const fOpp = await founder1.post('/api/opportunities').set(CSRF).send({
         title: 'Hack Fund',
         description: 'Should fail for founder role',
@@ -277,6 +287,21 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
         status: 'open',
       });
       assert.equal(fOpp.status, 403);
+      assert.equal((await mentor.post('/api/opportunities').set(CSRF).send({})).status, 403);
+
+      // Admin creates draft opportunity (hidden from founder)
+      const draftOpp = await admin.post('/api/opportunities').set(CSRF).send({
+        title: 'Draft Grant',
+        description: 'Internal draft opportunity not yet open',
+        minStageRank: 1,
+        maxStageRank: 4,
+        minAmountINR: 100000,
+        maxAmountINR: 2000000,
+        opensAt: '2026-01-01',
+        deadline: '2028-01-01',
+        status: 'draft',
+      });
+      assert.equal(draftOpp.status, 201);
 
       // Admin creates open opportunity and expired opportunity
       const oppRes = await admin.post('/api/opportunities').set(CSRF).send({
@@ -337,11 +362,29 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
       const fComments = await founder1.get(`/api/evaluations/${evalId}/comments`);
       assert.equal(fComments.status, 200);
       assert.equal(fComments.body.comments[0].authorName, 'Reviewer');
+      assert.equal((await founder2.get(`/api/evaluations/${evalId}/comments`)).status, 404);
+
+      // GET /api/opportunities hides draft from founder, shows to admin
+      assert.equal((await founder1.get('/api/opportunities')).body.items.length, 2);
+      assert.equal((await admin.get('/api/opportunities')).body.items.length, 3);
+
+      // Founder2 cannot view founder1's recommendations (404)
+      assert.equal((await founder2.get(`/api/startups/${startupId}/recommendations`)).status, 404);
 
       // Now startup gets recommendations
       const recs = await founder1.get(`/api/startups/${startupId}/recommendations`);
       assert.equal(recs.status, 200);
       assert.equal(recs.body.recommendations.length, 1);
+
+      // Founder2 cannot apply on behalf of founder1's startup (404); mentor gets 403
+      assert.equal(
+        (await founder2.post(`/api/opportunities/${oppId}/applications`).set(CSRF).send({ startupId, amountRequestedINR: 1000000 })).status,
+        404
+      );
+      assert.equal(
+        (await mentor.post(`/api/opportunities/${oppId}/applications`).set(CSRF).send({ startupId, amountRequestedINR: 1000000 })).status,
+        403
+      );
 
       // Apply to expired opportunity -> 422
       const lateApp = await founder1.post(`/api/opportunities/${expiredOpp.body.opportunity._id}/applications`).set(CSRF).send({
@@ -370,11 +413,22 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
       const lockCheck = await admin.patch(`/api/opportunities/${oppId}`).set(CSRF).send({ minAmountINR: 600000 });
       assert.equal(lockCheck.status, 409);
 
-      // Transition submitted -> under-review -> accepted
+      // Transition submitted -> under-review -> accepted (founder gets 403)
+      assert.equal((await founder1.patch(`/api/applications/${appId}/status`).set(CSRF).send({ status: 'under-review' })).status, 403);
       const r1 = await admin.patch(`/api/applications/${appId}/status`).set(CSRF).send({ status: 'under-review' });
       assert.equal(r1.status, 200);
       const r2 = await admin.patch(`/api/applications/${appId}/status`).set(CSRF).send({ status: 'accepted' });
       assert.equal(r2.status, 200);
+      assert.equal((await admin.patch(`/api/applications/${appId}/status`).set(CSRF).send({ status: 'declined' })).status, 409);
+
+      // GET /api/applications scoped: founder2 sees 0, founder1 & admin see 1, mentor 403
+      assert.equal((await founder2.get('/api/applications')).body.items.length, 0);
+      assert.equal((await founder1.get('/api/applications')).body.items.length, 1);
+      assert.equal((await admin.get('/api/applications')).body.items.length, 1);
+      assert.equal((await mentor.get('/api/applications')).status, 403);
+
+      // Founder2 cannot withdraw founder1's application (404)
+      assert.equal((await founder2.post(`/api/applications/${appId}/withdraw`).set(CSRF)).status, 404);
 
       // Cannot withdraw already accepted application -> 409
       const wFail = await founder1.post(`/api/applications/${appId}/withdraw`).set(CSRF);
