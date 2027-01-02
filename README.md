@@ -12,6 +12,7 @@ IncubAI is a full-stack, security-hardened startup incubation platform. It combi
 - **Health & Early Warnings:** 0–100 weighted health score with confidence tracking and early-warning flags (`LOW_RUNWAY`, `REVENUE_DECLINE`, `LOW_MILESTONES`, `STALE_MENTORING`).
 - **Strategic Resource Allocation:** Multiple-Choice Knapsack DP (funding), Min-Cost Max-Flow SPFA (mentor matching), and Weighted Max-Min Fair Water-Filling (seats, lab hours, cloud credits) compared dynamically against Equal Split and Greedy baselines.
 - **Growth Rings UI:** React 18 + Vite frontend with inline SVG charts, Growth Rings startup identity glyphs, light/dark themes, and role-based dashboards.
+- **Documents, Funding Opportunities & Calculator:** Magic-byte verified PDF/PNG/JPEG document uploads (`server/uploads/`), rule-based funding opportunity recommendations (`35C + 25S + 25A + 15D`) & applications, evaluation comments, and a stateless financial unit-economics calculator.
 - **Security & Governance:** `bcryptjs` cost 12, httpOnly `SameSite=Lax` JWT cookies with `tokenVersion`, custom-header CSRF, strict Zod validation, rate limiting, append-only `AuditLog`, and strict exclusion of protected attributes.
 
 ## Architecture
@@ -63,8 +64,8 @@ npm run dev:client   # Frontend on http://localhost:5173 (proxies /api to :4000)
 
 ### 5. Run Tests & Production Build
 ```bash
-npm test             # 121 backend tests (node:test + supertest + mongodb-memory-server)
-npm run test:client  # 52 frontend tests (Vitest + React Testing Library)
+npm test             # 129 backend tests (node:test + supertest + mongodb-memory-server)
+npm run test:client  # 58 frontend tests (Vitest + React Testing Library)
 npm run build        # Builds client/dist served automatically by Express in production
 npm start            # Runs production server
 ```
