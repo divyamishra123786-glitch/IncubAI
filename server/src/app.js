@@ -17,6 +17,7 @@ const historicalRoutes = require('./routes/historical');
 const planRoutes = require('./routes/plans');
 const reportRoutes = require('./routes/reports');
 const financialRoutes = require('./routes/financials');
+const documentRoutes = require('./routes/documents');
 
 /**
  * Builds the Express application with security middleware, API routes, and error handling.
@@ -37,8 +38,11 @@ function createApp(config) {
   );
   app.use(cookieParser());
   app.use('/api/historical/import', express.json({ limit: '1mb' }));
+  app.use('/api/startups/:id/documents', express.json({ limit: '7mb' }));
   app.use((req, res, next) => {
-    if (req.path === '/api/historical/import') return next();
+    if (req.path === '/api/historical/import' || /^\/api\/startups\/[^/]+\/documents$/.test(req.path)) {
+      return next();
+    }
     return express.json({ limit: '100kb' })(req, res, next);
   });
 
@@ -63,6 +67,7 @@ function createApp(config) {
   app.use('/api', planRoutes);
   app.use('/api', reportRoutes);
   app.use('/api', financialRoutes);
+  app.use('/api', documentRoutes);
 
   // Serve built React frontend in production when client/dist exists
   const clientDist = path.resolve(process.cwd(), 'client', 'dist');
