@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import GrowthRings from '../../components/GrowthRings';
+import DocumentPanel from '../../components/DocumentPanel';
 import { EmptyState, Skeleton } from '../../components/CommonUI';
 import Modal from '../../components/Modal';
 import { ForecastFanChart, LineTrendChart } from '../../charts/SvgCharts';
@@ -283,6 +284,10 @@ export default function FounderStartupPage() {
             </table>
           )}
         </div>
+      </div>
+
+      <div style={{ marginTop: '16px' }}>
+        <DocumentPanel startupId={startup._id} canEdit={startup.status === 'draft'} />
       </div>
 
       <Modal open={Boolean(editKpi)} title={`Edit KPI (${editKpi?.month || ''})`} onClose={() => setEditKpi(null)}>

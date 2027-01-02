@@ -110,12 +110,26 @@ export default function Navbar() {
                       <NavLink to="/founder/apply" className="nav-link" onClick={() => setMenuOpen(false)}>
                         Application
                       </NavLink>
+                      <NavLink to="/opportunities" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Opportunities
+                      </NavLink>
+                      <NavLink to="/calculator" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Calculator
+                      </NavLink>
                     </>
                   )}
                   {user.role === 'mentor' && (
-                    <NavLink to="/mentor" className="nav-link" onClick={() => setMenuOpen(false)}>
-                      Mentor Desk
-                    </NavLink>
+                    <>
+                      <NavLink to="/mentor" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Mentor Desk
+                      </NavLink>
+                      <NavLink to="/opportunities" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Opportunities
+                      </NavLink>
+                      <NavLink to="/calculator" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Calculator
+                      </NavLink>
+                    </>
                   )}
                   {user.role === 'admin' && (
                     <>
@@ -134,11 +148,17 @@ export default function Navbar() {
                       <NavLink to="/admin/allocation" className="nav-link" onClick={() => setMenuOpen(false)}>
                         Allocation
                       </NavLink>
+                      <NavLink to="/admin/opportunities" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Opportunities
+                      </NavLink>
                       <NavLink to="/admin/reports" className="nav-link" onClick={() => setMenuOpen(false)}>
                         Reports
                       </NavLink>
                       <NavLink to="/admin/audit" className="nav-link" onClick={() => setMenuOpen(false)}>
                         Audit
+                      </NavLink>
+                      <NavLink to="/calculator" className="nav-link" onClick={() => setMenuOpen(false)}>
+                        Calculator
                       </NavLink>
                     </>
                   )}

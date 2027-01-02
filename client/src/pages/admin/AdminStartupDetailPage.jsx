@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import GrowthRings from '../../components/GrowthRings';
+import DocumentPanel from '../../components/DocumentPanel';
 import DataSourceBadge from '../../components/DataSourceBadge';
 import { BarChart, ForecastFanChart, LineTrendChart } from '../../charts/SvgCharts';
 import { Skeleton } from '../../components/CommonUI';
@@ -298,6 +299,10 @@ export default function AdminStartupDetailPage() {
             Save Reviewers
           </button>
         </div>
+      </div>
+
+      <div style={{ marginTop: '16px' }}>
+        <DocumentPanel startupId={startup._id} canEdit={false} />
       </div>
     </main>
   );

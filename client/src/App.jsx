@@ -25,6 +25,8 @@ const AdminAllocationPage = lazy(() => import('./pages/admin/AdminAllocationPage
 const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage'));
 const AdminAuditPage = lazy(() => import('./pages/admin/AdminAuditPage'));
 const AccountSettingsPage = lazy(() => import('./pages/settings/AccountSettingsPage'));
+const FinancialCalculatorPage = lazy(() => import('./pages/tools/FinancialCalculatorPage'));
+const OpportunitiesPage = lazy(() => import('./pages/opportunities/OpportunitiesPage'));
 
 export function RoleGuard({ roles, children }) {
   const { user, loading } = useAuth();
@@ -153,6 +155,30 @@ export function AppRoutes() {
             element={
               <RoleGuard roles={['founder', 'mentor', 'admin']}>
                 <AccountSettingsPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/calculator"
+            element={
+              <RoleGuard roles={['founder', 'mentor', 'admin']}>
+                <FinancialCalculatorPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/opportunities"
+            element={
+              <RoleGuard roles={['founder', 'mentor', 'admin']}>
+                <OpportunitiesPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/admin/opportunities"
+            element={
+              <RoleGuard roles={['admin']}>
+                <OpportunitiesPage />
               </RoleGuard>
             }
           />
