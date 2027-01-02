@@ -56,6 +56,17 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
       capacityStartups: 5,
     });
 
+    const inv2 = await admin.post('/api/admin/mentor-invites').set(CSRF).send({});
+    const unassignedMentor = request.agent(app);
+    await unassignedMentor.post('/api/auth/signup-mentor').set(CSRF).send({
+      name: 'Mentor Two',
+      email: 'm2@test.com',
+      password: 'password123',
+      inviteCode: inv2.body.invite.code,
+      skills: ['fintech'],
+      capacityStartups: 3,
+    });
+
     const coh = await admin.post('/api/cohorts').set(CSRF).send({
       name: 'Cohort P1',
       startsOn: '2026-01-01',
@@ -81,6 +92,7 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
       founder1,
       founder2,
       mentor,
+      unassignedMentor,
       mentorId: mRes.body.user.id,
       cohortId: coh.body.cohort._id,
       startupId: st.body.startup._id,
@@ -144,8 +156,8 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
     const validPdfB64 = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF').toString('base64');
     const spoofedExeB64 = Buffer.from('MZ\x90\x00This is an executable renamed to pdf').toString('base64');
 
-    it('uploads valid PDF, downloads with attachment headers, enforces 404 for other founders, and deletes on draft', async () => {
-      const { founder1, founder2, mentor, startupId } = await seedActors();
+    it('uploads valid PDF, downloads with attachment headers, enforces 404 for other founders & unassigned mentors, and deletes on draft', async () => {
+      const { founder1, founder2, mentor, unassignedMentor, startupId } = await seedActors();
 
       const up = await founder1.post(`/api/startups/${startupId}/documents`).set(CSRF).send({
         originalName: 'pitch-deck.pdf',
@@ -155,10 +167,12 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
       assert.equal(up.status, 201);
       const docId = up.body.document.id;
 
-      // Other founder gets 404 on list, download, and delete
+      // Other founder and unassigned mentor get 404 on list and download
       assert.equal((await founder2.get(`/api/startups/${startupId}/documents`)).status, 404);
       assert.equal((await founder2.get(`/api/documents/${docId}/download`)).status, 404);
       assert.equal((await founder2.delete(`/api/documents/${docId}`).set(CSRF)).status, 404);
+      assert.equal((await unassignedMentor.get(`/api/startups/${startupId}/documents`)).status, 404);
+      assert.equal((await unassignedMentor.get(`/api/documents/${docId}/download`)).status, 404);
 
       // Owner downloads with security headers
       const dl = await founder1.get(`/api/documents/${docId}/download`);
@@ -272,7 +286,7 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
     });
 
     it('enforces RBAC, eligibility locking, duplicate 409, deadline 422, status transitions & anonymized comments', async () => {
-      const { admin, founder1, founder2, mentor, mentorId, startupId } = await seedActors();
+      const { admin, founder1, founder2, mentor, unassignedMentor, mentorId, startupId } = await seedActors();
 
       // Founder and mentor cannot create opportunity
       const fOpp = await founder1.post('/api/opportunities').set(CSRF).send({
@@ -363,6 +377,11 @@ describe('Phase 1: Financials, Documents, Opportunities & Evaluation Comments', 
       assert.equal(fComments.status, 200);
       assert.equal(fComments.body.comments[0].authorName, 'Reviewer');
       assert.equal((await founder2.get(`/api/evaluations/${evalId}/comments`)).status, 404);
+      assert.equal((await unassignedMentor.get(`/api/evaluations/${evalId}/comments`)).status, 404);
+      assert.equal(
+        (await unassignedMentor.post(`/api/evaluations/${evalId}/comments`).set(CSRF).send({ body: 'Unauthorized note' })).status,
+        404
+      );
 
       // GET /api/opportunities hides draft from founder, shows to admin
       assert.equal((await founder1.get('/api/opportunities')).body.items.length, 2);
